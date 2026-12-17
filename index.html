@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hifz Companion — Quran Memorization & Recitation</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #000000;
+      --bg-surface: #0e0e10;
+      --bg-elevated: #1a1a1e;
+      --border-subtle: #27272a;
+      --text-revealed: #ffffff;
+      --text-active: #2dd4bf;
+      --text-mistake: #f87171;
+      --accent-green: #22c55e;
+    }
+    body {
+      background-color: #000000;
+      color: var(--text-revealed);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    .mushaf-page-frame {
+      background-color: #000000;
+      border-left: 1px solid rgba(255, 255, 255, 0.28);
+      border-right: 1px solid rgba(255, 255, 255, 0.28);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+      position: relative;
+    }
+    .arabic-mushaf {
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+      direction: rtl;
+      unicode-bidi: normal;
+      line-height: 1.85;
+      text-align: justify;
+      text-align-last: justify;
+      word-spacing: -0.02em;
+    }
+    .arabic-mushaf.centered-surah {
+      text-align: center;
+      text-align-last: center;
+    }
+    .mushaf-line {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      white-space: nowrap;
+      direction: rtl;
+      line-height: 1.8;
+      min-height: 1.7em;
+    }
+    .mushaf-line.centered-line {
+      justify-content: center;
+      gap: 0.3em;
+    }
+    .mushaf-canvas-viewport {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: auto;
+      min-height: 0;
+    }
+    .mushaf-surah-banner {
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      outline: 1px solid rgba(255, 255, 255, 0.35);
+      outline-offset: -4px;
+      background:
+        radial-gradient(circle at 20px 50%, rgba(255,255,255,0.12) 0, rgba(255,255,255,0.12) 10px, transparent 11px),
+        radial-gradient(circle at calc(100% - 20px) 50%, rgba(255,255,255,0.12) 0, rgba(255,255,255,0.12) 10px, transparent 11px),
+        #000000;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.28em 1.2em;
+      margin: 0.35em 0 0.2em 0;
+    }
+    .mushaf-surah-banner::before,
+    .mushaf-surah-banner::after {
+      content: '❖';
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.9em;
+      margin: 0 0.6em;
+    }
+    .word-token {
+      display: inline;
+      padding: 0.01em 0.04em;
+      border-radius: 4px;
+      transition: color 0.16s ease, background-color 0.16s ease, text-shadow 0.16s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .word-hidden {
+      color: transparent !important;
+      text-shadow: none !important;
+    }
+    .word-ghost {
+      color: rgba(244, 244, 245, 0.14) !important;
+    }
+    .word-revealed {
+      color: var(--text-revealed);
+    }
+    .word-active {
+      color: var(--text-active) !important;
+      text-shadow: 0 0 14px rgba(45, 212, 191, 0.35);
+    }
+    .word-mistake {
+      color: var(--text-mistake) !important;
+      background-color: rgba(239, 68, 68, 0.14);
+      text-decoration: underline wavy #ef4444;
+      text-underline-offset: 6px;
+    }
+    .ayah-marker {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      width: 1.38em;
+      height: 1.38em;
+      margin: 0 0.12em;
+      vertical-align: middle;
+      color: #ffffff;
+      font-size: 0.7em;
+      font-family: 'Amiri', serif;
+      user-select: none;
+    }
+    .ayah-marker svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      stroke: rgba(255, 255, 255, 0.9);
+      fill: none;
+    }
+    .ayah-marker span {
+      position: relative;
+      z-index: 1;
+      font-weight: 700;
+      line-height: 1;
+      padding-top: 2px;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .recording-dot {
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col justify-between selection:bg-teal-500/30">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-black/95 backdrop-blur border-b border-zinc-900 px-2.5 sm:px-4 py-1.5">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <!-- Left: Menu + Surah & Page Info -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="btn-menu" title="Surah & Page Navigator" class="p-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="header-surah" class="text-sm sm:text-base font-semibold text-zinc-100 truncate">Al-Baqarah</h1>
+            <span id="live-status-pill" class="hidden text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Listening</span>
+          </div>
+          <p id="header-meta" class="text-[11px] sm:text-xs text-zinc-400 truncate">Page 6 | Juz 1 | Hizb 1 | 2:30</p>
+        </div>
+      </div>
+
+      <!-- Right: Action Icons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-bookmark" title="Bookmark Page" class="p-2 rounded-full hover:bg-zinc-800 text-zinc-300 transition">
+          <svg id="icon-bookmark" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+        </button>
+        <button id="btn-search" title="Jump to Page or Surah" class="p-2 rounded-full hover:bg-zinc-800 text-zinc-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+        </button>
+        <button id="btn-stats" title="Session Stats" class="p-2 rounded-full hover:bg-zinc-800 text-zinc-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </button>
+        <button id="btn-settings" title="Settings" class="p-2 rounded-full hover:bg-zinc-800 text-zinc-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Mistake / Status Toast -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none w-[92%] max-w-md flex flex-col items-center gap-2"></div>
+
+  <!-- Main Mushaf Content Area -->
+  <main id="mushaf-scroll-area" class="flex-1 flex flex-col items-center justify-start px-1.5 sm:px-4 pt-1 pb-20 overflow-y-auto overflow-x-hidden bg-black">
+    <div class="w-full max-w-[680px] flex flex-col flex-1 min-h-0">
+      <!-- Compact Live Transcript + Zoom + Demo Controls Strip -->
+      <div class="mb-1 flex items-center justify-between gap-1.5 bg-zinc-950 border border-zinc-900 rounded-xl px-2.5 py-1 text-[11px] shrink-0">
+        <div class="flex items-center gap-1 min-w-0 flex-1">
+          <span class="text-zinc-500 shrink-0 hidden sm:inline">Detected:</span>
+          <span id="live-transcript" class="text-teal-300 font-medium truncate arabic-inline" dir="rtl">Tap mic to recite or Demo</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-zinc-900 border border-zinc-800 rounded-md overflow-hidden">
+            <button id="btn-zoom-out" title="Zoom Out" class="px-1.5 py-0.5 hover:bg-zinc-800 text-zinc-200 font-bold leading-none transition">−</button>
+            <button id="btn-zoom-reset" title="Fit 1 Page (Reset Zoom)" class="px-1.5 py-0.5 hover:bg-zinc-800 text-[10px] text-zinc-300 font-medium leading-none transition">Fit</button>
+            <button id="btn-zoom-in" title="Zoom In" class="px-1.5 py-0.5 hover:bg-zinc-800 text-zinc-200 font-bold leading-none transition">+</button>
+          </div>
+          <button id="btn-demo-play" class="px-2 py-0.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30 font-medium transition">▶ Demo</button>
+          <button id="btn-sim-mistake" title="Simulate a recitation mistake" class="px-1.5 py-0.5 rounded-md bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-medium transition">⚠ <span class="hidden sm:inline">Mistake</span></button>
+          <button id="btn-reset-page" title="Hide all & restart page" class="px-1.5 py-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 font-medium transition">↺ <span class="hidden sm:inline">Reset</span></button>
+        </div>
+      </div>
+
+      <!-- Authentic Dark 15-Line Madani Mushaf Page Frame -->
+      <div id="mushaf-card" class="mushaf-page-frame flex-1 flex flex-col justify-between px-2.5 sm:px-5 pt-1.5 pb-1 min-h-0">
+        <!-- Top In-Page Micro Header (Surah left, Juz right — exact reference style) -->
+        <div class="flex items-center justify-between text-[11px] sm:text-xs text-zinc-200/90 font-medium pb-1 border-b border-zinc-900/80 shrink-0 select-none">
+          <span id="page-top-surah">Surah Al-Baqarah</span>
+          <span id="page-top-juz">Juz' 1</span>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading-state" class="hidden flex-col items-center justify-center py-20 gap-3 text-zinc-400">
+          <div class="w-7 h-7 border-2 border-teal-400 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs">Loading Mushaf page...</p>
+        </div>
+
+        <!-- Surah Header Banner & Bismillah (shown when page starts a Surah) -->
+        <div id="surah-banner" class="hidden shrink-0">
+          <div class="mushaf-surah-banner rounded-sm">
+            <p id="surah-banner-title" class="arabic-mushaf centered-surah text-xl sm:text-2xl text-white" style="line-height: 1.45;"></p>
+          </div>
+          <p id="surah-bismillah" class="hidden arabic-mushaf centered-surah text-lg sm:text-xl text-white/95 my-0.5" style="line-height: 1.5;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
+        </div>
+
+        <!-- Mushaf Arabic Text Flow (exact 15-line fixed words-per-line layout) -->
+        <div id="mushaf-text-wrapper" class="mushaf-canvas-viewport">
+          <div id="mushaf-text" class="arabic-mushaf text-white select-none w-full"></div>
+        </div>
+
+        <!-- Bottom Centered Page Number + Tiny Reveal Progress -->
+        <div class="relative pt-0.5 flex items-center justify-center text-[10px] text-zinc-400 shrink-0 select-none">
+          <span id="progress-words" class="absolute left-0 text-[9px] text-zinc-500">0 / 0</span>
+          <span id="page-bottom-number" class="font-medium text-zinc-200 tracking-wide">6</span>
+          <span id="progress-hint" class="absolute right-0 text-[9px] text-zinc-500 hidden sm:inline">Tap word to peek</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Control Bar (Exact Tarteel-style layout) -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 bg-black/95 backdrop-blur border-t border-zinc-900 px-2.5 sm:px-5 py-2">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <!-- Left: Timer + Mistakes Pill -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-full px-3 py-1.5 text-xs font-mono text-zinc-200">
+          <span id="rec-dot" class="w-2 h-2 rounded-full bg-red-500 opacity-40"></span>
+          <span id="rec-timer">00:00</span>
+        </div>
+        <button id="btn-mistakes" class="flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-200 transition">
+          <span>Mistakes</span>
+          <span id="mistake-badge" class="hidden px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px] font-bold">0</span>
+        </button>
+      </div>
+
+      <!-- Center: Eye (Peek) + Prev/Next Page -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-eye" title="Toggle Hide / Ghost / Reveal All" class="w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 transition">
+          <svg id="icon-eye" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+        </button>
+        <button id="btn-prev-page" title="Previous Page" class="w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button id="btn-next-page" title="Next Page" class="w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- Right: Large Green Mic / Stop Button -->
+      <button id="btn-mic" title="Start / Stop Recitation Detection" class="w-14 h-12 rounded-2xl bg-[#22c55e] hover:bg-[#16a34a] active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 transition">
+        <svg id="icon-mic" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+        <div id="icon-stop" class="hidden w-5 h-5 rounded-sm bg-white"></div>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Modal / Drawer Backdrop -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-panel" class="w-full sm:max-w-lg bg-[#1a1a1e] border border-zinc-800 rounded-t-3xl sm:rounded-3xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 id="modal-title" class="text-base font-semibold text-zinc-100">Title</h2>
+        <button id="modal-close" class="p-1.5 rounded-full hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-4 text-sm text-zinc-300"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BUILT-IN FALLBACK DATA & POPULAR SURAH/PAGE PRESETS
+    // =========================================================================
+    const POPULAR_PRESETS = [
+      { label: 'Al-Baqarah (Page 6 • 2:30–37)', page: 6, surah: 'Al-Baqarah' },
+      { label: 'Al-Fatihah (Page 1 • 1:1–7)', page: 1, surah: 'Al-Fatihah' },
+      { label: 'Ayat al-Kursi (Page 42 • 2:255)', page: 42, surah: 'Al-Baqarah' },
+      { label: 'Al-Kahf Start (Page 293 • 18:1–5)', page: 293, surah: 'Al-Kahf' },
+      { label: 'Yasin Start (Page 440 • 36:1–12)', page: 440, surah: 'Ya-Sin' },
+      { label: 'Al-Mulk Start (Page 562 • 67:1–12)', page: 562, surah: 'Al-Mulk' },
+      { label: 'Juz Amma End (Page 604 • 112–114)', page: 604, surah: 'Al-Ikhlas / Al-Falaq / An-Nas' }
+    ];
+
+    // Minimal offline fallback for Page 1 (Al-Fatihah) if network is unavailable
+    const OFFLINE_PAGE_1 = {
+      page: 1,
+      ayahs: [
+        { numberInSurah: 1, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ' },
+        { numberInSurah: 2, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ' },
+        { numberInSurah: 3, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ' },
+        { numberInSurah: 4, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'مَٰلِكِ يَوْمِ ٱلدِّينِ' },
+        { numberInSurah: 5, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ' },
+        { numberInSurah: 6, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ' },
+        { numberInSurah: 7, surah: { number: 1, englishName: 'Al-Fatihah', name: 'سُورَةُ ٱلْفَاتِحَةِ' }, juz: 1, hizbQuarter: 1, text: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ' }
+      ]
+    };
+
+    // =========================================================================
+    // 2. STATE
+    // =========================================================================
+    const state = {
+      currentPage: 6,
+      ayahs: [],
+      lines: [], // exact Mushaf lines: [{ lineNum, type: 'words'|'surah-name'|'bismillah', words: [...], chapterName }]
+      chaptersMap: {},
+      hasExactLines: false,
+      words: [], // flat array of { id, text, norm, ayahNum, surahNum, surahName, status: 'hidden'|'revealed'|'active'|'mistake' }
+      cursor: 0,
+      visibilityMode: 'hidden', // 'hidden' | 'ghost' | 'revealed'
+      isListening: false,
+      isDemoRunning: false,
+      demoTimer: null,
+      recSeconds: 0,
+      recInterval: null,
+      mistakes: [], // { id, wordIndex, expected, heard, ayahRef, type: 'mismatch'|'skipped', timestamp, resolved: false }
+      bookmarks: [],
+      stats: { wordsRecited: 0, sessions: 0, totalMistakes: 0 },
+      zoomScale: 1.0, // 1.0 = Fit 1 page on screen
+      settings: {
+        fontSize: 23,
+        soundAlert: true,
+        autoRevealOnMistake: false,
+        demoSpeedMs: 520,
+        strictness: 'lenient' // 'lenient' | 'balanced' | 'strict'
+      }
+    };
+
+    try {
+      const savedBookmarks = localStorage.getItem('hifz_bookmarks');
+      if (savedBookmarks) state.bookmarks = JSON.parse(savedBookmarks);
+      const savedStats = localStorage.getItem('hifz_stats');
+      if (savedStats) state.stats = JSON.parse(savedStats);
+    } catch (_) {}
+
+    // =========================================================================
+    // 3. ARABIC NORMALIZATION & FUZZY MATCHING
+    // =========================================================================
+    function toArabicIndic(num) {
+      const digits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+      return String(num).replace(/\d/g, d => digits[Number(d)]);
+    }
+
+    function normalizeArabic(str) {
+      if (!str) return '';
+      return str
+        // Remove tashkeel, tatweel, small alef, Quranic stop marks, and standalone hamza
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u0654\u0655]/g, '')
+        // Normalize Alef variants (أ إ آ ٱ -> ا)
+        .replace(/[أإآٱ]/g, 'ا')
+        // Normalize Alef Maksura / Ya (ى -> ي)
+        .replace(/ى/g, 'ي')
+        // Normalize Taa Marbuta (ة -> ه)
+        .replace(/ة/g, 'ه')
+        // Normalize Hamza on Waw / Ya / standalone
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/ء/g, '')
+        // Remove non-Arabic letters
+        .replace(/[^\u0621-\u064A]/g, '')
+        .trim();
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function isWordMatch(spokenNorm, expectedNorm) {
+      if (!spokenNorm || !expectedNorm) return false;
+      if (spokenNorm === expectedNorm) return true;
+
+      // Handle Uthmani vs Imla'i spelling (e.g., الرحمن/الرحمان, الملائكة/الملئكة, السماوات/السموات, الصراط/الصرط)
+      const stripAlefWaw = str => str.replace(/[اوي]/g, '');
+      const stripAlef = str => str.replace(/ا/g, '');
+      if (stripAlef(spokenNorm) === stripAlef(expectedNorm) && Math.min(spokenNorm.length, expectedNorm.length) >= 2) return true;
+      if (stripAlefWaw(spokenNorm) === stripAlefWaw(expectedNorm) && Math.min(spokenNorm.length, expectedNorm.length) >= 3) return true;
+
+      // Prefix/suffix tolerance for speech-to-text clipping
+      if (expectedNorm.length >= 3 && (spokenNorm.includes(expectedNorm) || expectedNorm.includes(spokenNorm))) {
+        if (Math.abs(spokenNorm.length - expectedNorm.length) <= 2) return true;
+      }
+
+      const dist = levenshtein(spokenNorm, expectedNorm);
+      const maxLen = Math.max(spokenNorm.length, expectedNorm.length);
+      const ratio = 1 - dist / maxLen;
+      if (state.settings.strictness === 'strict') return ratio >= 0.78;
+      if (state.settings.strictness === 'lenient') return ratio >= 0.45 || (dist <= 2 && maxLen >= 3);
+      return ratio >= 0.58 || (dist <= 2 && maxLen >= 4);
+    }
+
+    // =========================================================================
+    // 4. AUDIO FEEDBACK (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    function playMistakeTone() {
+      if (!state.settings.soundAlert) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.22);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 5. PAGE LOADING (API + FALLBACK)
+    // =========================================================================
+    async function loadPage(pageNum) {
+      stopListening();
+      stopDemo();
+      pageNum = Math.max(1, Math.min(604, Number(pageNum) || 1));
+      state.currentPage = pageNum;
+      state.cursor = 0;
+      state.mistakes = [];
+      updateMistakeBadge();
+
+      const loadingEl = document.getElementById('loading-state');
+      const mushafEl = document.getElementById('mushaf-text');
+      loadingEl.classList.remove('hidden');
+      loadingEl.classList.add('flex');
+      mushafEl.innerHTML = '';
+
+      state.hasExactLines = false;
+      state.lines = [];
+
+      // 1) Primary: Quran.com v4 API provides EXACT Madani 15-line word-by-word line_number
+      let loadedExact = false;
+      try {
+        if (!Object.keys(state.chaptersMap).length) {
+          const chRes = await fetch('https://api.quran.com/api/v4/chapters?language=en');
+          if (chRes.ok) {
+            const chJson = await chRes.json();
+            (chJson.chapters || []).forEach(c => { state.chaptersMap[c.id] = c; });
+          }
+        }
+        const qRes = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&word_fields=text_uthmani,line_number,page_number&per_page=50`);
+        if (qRes.ok) {
+          const qJson = await qRes.json();
+          const verses = qJson.verses || [];
+          if (verses.length > 0 && verses[0].words && typeof verses[0].words[0].line_number === 'number') {
+            buildExactMushafFromQuranCom(pageNum, verses);
+            loadedExact = true;
+            state.hasExactLines = true;
+          }
+        }
+      } catch (_) {}
+
+      // 2) Fallback: AlQuran Cloud API or offline Page 1
+      if (!loadedExact) {
+        let ayahs = null;
+        try {
+          const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
+          if (!res.ok) throw new Error('API error');
+          const json = await res.json();
+          if (json && json.data && Array.isArray(json.data.ayahs)) {
+            ayahs = json.data.ayahs;
+          }
+        } catch (err) {
+          ayahs = OFFLINE_PAGE_1.ayahs;
+          state.currentPage = 1;
+          if (pageNum !== 1) {
+            showToast('Offline preview: loaded Al-Fatihah (Page 1)', 'info');
+          }
+        }
+
+        if (!ayahs || ayahs.length === 0) {
+          loadingEl.classList.add('hidden');
+          loadingEl.classList.remove('flex');
+          mushafEl.innerHTML = `
+            <div dir="ltr" class="py-12 text-center space-y-3">
+              <p class="text-zinc-400 text-sm">Could not load Page ${pageNum}. Check your internet connection or try Page 1 (Al-Fatihah).</p>
+              <button onclick="loadPage(1)" class="px-4 py-2 rounded-xl bg-teal-500/20 text-teal-300 border border-teal-500/30 text-xs font-medium">Load Page 1 (Offline Ready)</button>
+            </div>`;
+          return;
+        }
+        state.ayahs = ayahs;
+        buildWordTokens();
+      }
+
+      loadingEl.classList.add('hidden');
+      loadingEl.classList.remove('flex');
+
+      renderHeader();
+      renderMushaf();
+      updateBookmarkIcon();
+    }
+
+    function buildWordTokens() {
+      const tokens = [];
+      state.ayahs.forEach(ayah => {
+        // Clean trailing/standalone Quranic stop marks that shouldn't be separate spoken words
+        const rawWords = ayah.text.trim().split(/\s+/);
+        rawWords.forEach((w, idx) => {
+          const norm = normalizeArabic(w);
+          if (!norm && tokens.length > 0) {
+            // Attach standalone pause mark (e.g. ۖ ) to previous token
+            tokens[tokens.length - 1].text += ' ' + w;
+            return;
+          }
+          tokens.push({
+            id: tokens.length,
+            text: w,
+            norm,
+            ayahNum: ayah.numberInSurah,
+            surahNum: ayah.surah.number,
+            surahName: ayah.surah.englishName,
+            surahArabicName: ayah.surah.name,
+            isSurahStart: ayah.numberInSurah === 1 && idx === 0,
+            isAyahEnd: idx === rawWords.length - 1,
+            status: 'hidden'
+          });
+        });
+        if (tokens.length > 0) {
+          tokens[tokens.length - 1].isAyahEnd = true;
+        }
+      });
+      state.words = tokens;
+    }
+
+    // =========================================================================
+    // 6. RENDERING
+    // =========================================================================
+    function buildExactMushafFromQuranCom(pageNum, verses) {
+      const tokens = [];
+      const lineMap = new Map();
+      const syntheticAyahs = [];
+
+      verses.forEach(v => {
+        const [sNumStr, aNumStr] = (v.verse_key || '1:1').split(':');
+        const surahNum = Number(sNumStr);
+        const ayahNum = Number(aNumStr);
+        const ch = state.chaptersMap[surahNum] || { name_simple: `Surah ${surahNum}`, name_arabic: '', bismillah_pre: surahNum !== 1 && surahNum !== 9 };
+
+        syntheticAyahs.push({
+          numberInSurah: ayahNum,
+          juz: v.juz_number || 1,
+          hizbQuarter: v.rub_el_hizb_number || 1,
+          surah: { number: surahNum, englishName: ch.name_simple, name: ch.name_arabic || '' }
+        });
+
+        const words = v.words || [];
+        words.forEach(w => {
+          const lineNum = w.line_number || 1;
+          if (!lineMap.has(lineNum)) lineMap.set(lineNum, []);
+
+          if (w.char_type_name === 'end') {
+            lineMap.get(lineNum).push({ type: 'end', ayahNum, surahNum });
+            if (tokens.length > 0) tokens[tokens.length - 1].isAyahEnd = true;
+            return;
+          }
+
+          const rawText = (w.text_uthmani || w.text || '').trim();
+          const norm = normalizeArabic(rawText);
+          if (!norm && tokens.length > 0) {
+            tokens[tokens.length - 1].text += ' ' + rawText;
+            return;
+          }
+
+          const tokenObj = {
+            id: tokens.length,
+            text: rawText,
+            norm,
+            ayahNum,
+            surahNum,
+            surahName: ch.name_simple,
+            surahArabicName: ch.name_arabic || '',
+            isAyahEnd: false,
+            status: 'hidden'
+          };
+          tokens.push(tokenObj);
+          lineMap.get(lineNum).push({ type: 'word', tokenIdx: tokenObj.id });
+        });
+      });
+
+      const lineCount = pageNum <= 2 ? 8 : 15;
+      const rows = [];
+      for (let ln = 1; ln <= lineCount; ln++) {
+        if (lineMap.has(ln)) {
+          rows.push({ lineNum: ln, type: 'words', items: lineMap.get(ln) });
+          continue;
+        }
+        // Empty line: belongs to Surah header banner or Bismillah
+        let next = ln + 1;
+        while (next <= lineCount && !lineMap.has(next)) next++;
+        if (next > lineCount) {
+          const lastWordRow = [...rows].reverse().find(r => r.type === 'words');
+          const lastItem = lastWordRow ? lastWordRow.items.find(it => it.type === 'word') : null;
+          const nextSurah = lastItem ? tokens[lastItem.tokenIdx].surahNum + 1 : 1;
+          const ch = state.chaptersMap[nextSurah] || { name_arabic: '' };
+          rows.push({ lineNum: ln, type: 'surah-name', surahNum: nextSurah, chapterName: ch.name_arabic || '' });
+          continue;
+        }
+        const firstNextWord = lineMap.get(next).find(it => it.type === 'word');
+        const chNum = firstNextWord ? tokens[firstNextWord.tokenIdx].surahNum : 1;
+        const ch = state.chaptersMap[chNum] || { name_arabic: '', bismillah_pre: chNum !== 1 && chNum !== 9 };
+        const isBismillah = next === ln + 1 && ch.bismillah_pre;
+        rows.push({ lineNum: ln, type: isBismillah ? 'bismillah' : 'surah-name', surahNum: chNum, chapterName: ch.name_arabic || '' });
+      }
+
+      state.ayahs = syntheticAyahs;
+      state.words = tokens;
+      state.lines = rows;
+    }
+
+    function renderHeader() {
+      if (!state.ayahs.length) return;
+      const first = state.ayahs[0];
+      const juz = first.juz || 1;
+      const hq = first.hizbQuarter || 1;
+      const hizb = Math.ceil(hq / 4);
+      const qInHizb = ((hq - 1) % 4);
+      const qSymbol = qInHizb === 1 ? '¼ ' : qInHizb === 2 ? '½ ' : qInHizb === 3 ? '¾ ' : '';
+      document.getElementById('header-surah').textContent = first.surah.englishName;
+      document.getElementById('header-meta').textContent = `Page ${state.currentPage} | Juz ${juz} | Hizb ${hizb} | ${first.surah.number}:${first.numberInSurah}`;
+
+      const topSurah = document.getElementById('page-top-surah');
+      const topJuz = document.getElementById('page-top-juz');
+      const bottomNum = document.getElementById('page-bottom-number');
+      if (topSurah) topSurah.textContent = `Surah ${first.surah.englishName}`;
+      if (topJuz) topJuz.textContent = `Juz' ${juz}, ${qSymbol}Hizb ${hizb}`;
+      if (bottomNum) bottomNum.textContent = `${state.currentPage}`;
+
+      const banner = document.getElementById('surah-banner');
+      const bannerTitle = document.getElementById('surah-banner-title');
+      const bismillahEl = document.getElementById('surah-bismillah');
+      if (first.numberInSurah === 1 && !state.hasExactLines) {
+        bannerTitle.textContent = first.surah.name.replace(/\u0671/g, 'ا');
+        banner.classList.remove('hidden');
+        // Show Bismillah below banner except Surah 1 (already Ayah 1) and Surah 9 (At-Tawbah)
+        if (first.surah.number !== 1 && first.surah.number !== 9) {
+          bismillahEl.classList.remove('hidden');
+        } else {
+          bismillahEl.classList.add('hidden');
+        }
+      } else {
+        banner.classList.add('hidden');
+        if (bismillahEl) bismillahEl.classList.add('hidden');
+      }
+    }
+
+    function fitMushafToViewport() {
+      const container = document.getElementById('mushaf-text');
+      const card = document.getElementById('mushaf-card');
+      const scrollArea = document.getElementById('mushaf-scroll-area');
+      if (!container || !card || !scrollArea) return;
+
+      // Center short opening Surahs like Al-Fatihah
+      if (state.currentPage === 1 || state.words.length < 40) {
+        container.classList.add('centered-surah');
+      } else {
+        container.classList.remove('centered-surah');
+      }
+
+      if (state.settings.customFontSize) {
+        container.style.fontSize = `${Math.round(state.settings.fontSize * state.zoomScale)}px`;
+        container.style.lineHeight = '1.92';
+        return;
+      }
+
+      // Compute available height for 1 full Mushaf page inside the current device viewport
+      const headerEl = document.querySelector('header');
+      const footerEl = document.querySelector('footer');
+      const headerH = headerEl ? headerEl.getBoundingClientRect().height : 52;
+      const footerH = footerEl ? footerEl.getBoundingClientRect().height : 64;
+      const controlsStripH = 38;
+      const cardTopBottomH = 42 + (document.getElementById('surah-banner').classList.contains('hidden') ? 0 : 78);
+      const availH = Math.max(260, window.innerHeight - headerH - footerH - controlsStripH - cardTopBottomH);
+      const availW = card.clientWidth - 20;
+
+      if (state.hasExactLines) {
+        // Fit font size so EVERY fixed Mushaf line fits horizontally AND all 15 lines fit vertically
+        let lo = 10, hi = Math.min(44, Math.max(18, Math.floor(availW / 11)));
+        let best = lo;
+        const lines = container.querySelectorAll('.mushaf-line');
+        const fitsAll = () => {
+          if (container.scrollHeight > availH) return false;
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].scrollWidth > container.clientWidth + 2) return false;
+          }
+          return true;
+        };
+        for (let step = 0; step < 9; step++) {
+          const mid = (lo + hi) / 2;
+          container.style.fontSize = `${mid}px`;
+          if (fitsAll()) {
+            best = mid;
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        const finalSize = Math.max(10, Math.round(best * state.zoomScale * 10) / 10);
+        container.style.fontSize = `${finalSize}px`;
+        // When zoomed in above 1.0, expand inner width proportionally so words-per-line stay 100% locked
+        container.style.width = state.zoomScale > 1.0 ? `${Math.round(state.zoomScale * 100)}%` : '100%';
+        return;
+      }
+
+      // Fallback wrapping mode (offline Page 1)
+      container.style.width = '100%';
+      const wordCount = Math.max(25, state.words.length || 120);
+      let lo = 12, hi = Math.min(36, Math.max(18, Math.floor(availW / 12.5)));
+      if (wordCount < 50) hi = Math.min(40, Math.floor(availW / 10));
+      let best = lo;
+      container.style.lineHeight = wordCount > 140 ? '1.86' : '1.96';
+
+      for (let step = 0; step < 8; step++) {
+        const mid = (lo + hi) / 2;
+        container.style.fontSize = `${mid}px`;
+        if (container.scrollHeight <= availH) {
+          best = mid;
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+
+      const finalSize = Math.max(12, Math.round(best * state.zoomScale * 10) / 10);
+      container.style.fontSize = `${finalSize}px`;
+    }
+
+    function renderMushaf() {
+      const container = document.getElementById('mushaf-text');
+      const card = document.getElementById('mushaf-card');
+      if (state.zoomScale <= 1.0) {
+        card.classList.add('flex-1');
+      } else {
+        card.classList.remove('flex-1');
+      }
+      let html = '';
+      const getWordCls = (w) => {
+        if (w.status === 'mistake') return 'word-token word-mistake';
+        if (w.status === 'active') return 'word-token word-active';
+        if (w.status === 'revealed' || state.visibilityMode === 'revealed') return 'word-token word-revealed';
+        if (state.visibilityMode === 'ghost') return 'word-token word-ghost';
+        return 'word-token word-hidden';
+      };
+
+      if (state.hasExactLines && state.lines.length) {
+        state.lines.forEach(row => {
+          if (row.type === 'surah-name') {
+            const cleanName = (row.chapterName || '').replace(/\u0671/g, 'ا');
+            html += `<div class="mushaf-surah-banner rounded-sm text-white" style="font-size:0.95em; line-height:1.35;">${cleanName}</div>`;
+          } else if (row.type === 'bismillah') {
+            html += `<div class="mushaf-line centered-line text-white/95" style="font-size:0.92em;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>`;
+          } else {
+            const isShort = state.currentPage <= 2 || row.items.length <= 3;
+            html += `<div class="mushaf-line${isShort ? ' centered-line' : ''}">`;
+            row.items.forEach(item => {
+              if (item.type === 'end') {
+                html += `<span class="ayah-marker" title="Ayah ${item.surahNum}:${item.ayahNum}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" stroke-width="1.4"/><circle cx="18" cy="18" r="16.5" stroke-width="0.6" stroke-dasharray="2 2"/></svg><span>${toArabicIndic(item.ayahNum)}</span></span>`;
+              } else {
+                const w = state.words[item.tokenIdx];
+                html += `<span class="${getWordCls(w)}" data-idx="${item.tokenIdx}">${w.text}</span>`;
+              }
+            });
+            html += `</div>`;
+          }
+        });
+      } else {
+        state.words.forEach((w, idx) => {
+          if (w.isSurahStart && idx > 0) {
+            const cleanName = (w.surahArabicName || '').replace(/\u0671/g, 'ا');
+            html += `<div class="mushaf-surah-banner rounded-sm my-2 text-lg sm:text-xl text-white" style="line-height:1.4;">${cleanName}</div>`;
+            if (w.surahNum !== 9) {
+              html += `<div class="arabic-mushaf centered-surah text-base sm:text-lg text-white/95 mb-1" style="line-height:1.45;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>`;
+            }
+          }
+          html += `<span class="${getWordCls(w)}" data-idx="${idx}">${w.text}</span> `;
+          if (w.isAyahEnd) {
+            html += `<span class="ayah-marker" title="Ayah ${w.surahNum}:${w.ayahNum}">
+              <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" stroke-width="1.4"/><circle cx="18" cy="18" r="16.5" stroke-width="0.6" stroke-dasharray="2 2"/></svg>
+              <span>${toArabicIndic(w.ayahNum)}</span>
+            </span>`;
+          }
+        });
+      }
+
+      container.innerHTML = html;
+
+      // Tap any word to peek or jump cursor
+      container.querySelectorAll('.word-token').forEach(el => {
+        el.addEventListener('click', () => {
+          const i = Number(el.dataset.idx);
+          const word = state.words[i];
+          if (word.status === 'hidden') {
+            word.status = 'revealed';
+          } else if (word.status === 'revealed' && i >= state.cursor) {
+            word.status = 'hidden';
+          }
+          renderMushaf();
+        });
+      });
+
+      fitMushafToViewport();
+      const revealedCount = state.words.filter(w => w.status !== 'hidden').length;
+      document.getElementById('progress-words').textContent = `${revealedCount} / ${state.words.length}`;
+    }
+
+    // =========================================================================
+    // 7. RECITATION ENGINE (REVEAL & MISTAKE DETECTION)
+    // =========================================================================
+    function advanceWord() {
+      if (state.cursor >= state.words.length) {
+        showToast('MashaAllah! Page completed.', 'success');
+        stopDemo();
+        stopListening();
+        return;
+      }
+      // Demote previous active word to revealed
+      state.words.forEach(w => { if (w.status === 'active') w.status = 'revealed'; });
+
+      const current = state.words[state.cursor];
+      current.status = 'active';
+      state.cursor++;
+      state.stats.wordsRecited++;
+      saveStats();
+      renderMushaf();
+
+      // Auto-scroll active word into view smoothly
+      const activeEl = document.querySelector('.word-active');
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function recordMistake(wordIdx, heardText, type = 'mismatch') {
+      const target = state.words[wordIdx];
+      if (!target) return;
+
+      // Avoid duplicate mistake on same word within 2 seconds
+      const recent = state.mistakes.find(m => m.wordIndex === wordIdx && !m.resolved);
+      if (!recent) {
+        target.status = 'mistake';
+        const mistake = {
+          id: Date.now() + Math.random(),
+          wordIndex: wordIdx,
+          expected: target.text,
+          heard: heardText || (type === 'skipped' ? '(Skipped)' : '(Unclear)'),
+          ayahRef: `${target.surahNum}:${target.ayahNum}`,
+          type,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          resolved: false
+        };
+        state.mistakes.unshift(mistake);
+        state.stats.totalMistakes++;
+        saveStats();
+        updateMistakeBadge();
+        playMistakeTone();
+
+        const msg = type === 'skipped'
+          ? `Skipped word in ${mistake.ayahRef}: ${target.text}`
+          : `Mistake in ${mistake.ayahRef} — expected: ${target.text}`;
+        showToast(msg, 'error');
+        renderMushaf();
+      }
+    }
+
+    function processSpokenWords(transcript, isFinal = false) {
+      document.getElementById('live-transcript').textContent = transcript;
+      const spokenTokens = transcript.trim().split(/\s+/).map(normalizeArabic).filter(Boolean);
+      if (!spokenTokens.length) return 0;
+
+      let consumed = 0;
+      for (let i = 0; i < spokenTokens.length; i++) {
+        if (state.cursor >= state.words.length) break;
+        const tok = spokenTokens[i];
+        const expected = state.words[state.cursor];
+
+        // 1. Direct match on current expected word
+        if (isWordMatch(tok, expected.norm)) {
+          advanceWord();
+          consumed = i + 1;
+          continue;
+        }
+
+        // 2. Merged Uthmani word check (2 spoken tokens -> 1 Quran word, e.g. "يا ادم")
+        if (i + 1 < spokenTokens.length && isWordMatch(tok + spokenTokens[i + 1], expected.norm)) {
+          advanceWord();
+          i++;
+          consumed = i + 1;
+          continue;
+        }
+
+        // 2b. Reverse merge check (1 spoken token -> 2 Quran words, e.g. "من بعد" or "ان لا")
+        if (state.cursor + 1 < state.words.length && isWordMatch(tok, expected.norm + state.words[state.cursor + 1].norm)) {
+          advanceWord();
+          advanceWord();
+          consumed = i + 1;
+          continue;
+        }
+
+        // 3. Repetition / echo tolerance (user repeated one of the previous 3 words)
+        const matchesRecent = [1, 2, 3].some(back => {
+          const p = state.cursor - back;
+          return p >= 0 && isWordMatch(tok, state.words[p].norm);
+        });
+        if (matchesRecent) {
+          consumed = i + 1;
+          continue;
+        }
+
+        // 4. Lookahead up to 3 words:
+        let matchedAhead = false;
+        const maxLookahead = isFinal ? 3 : 2;
+        for (let offset = 1; offset <= maxLookahead; offset++) {
+          const nextIdx = state.cursor + offset;
+          if (nextIdx >= state.words.length) break;
+          const matchesNext = isWordMatch(tok, state.words[nextIdx].norm);
+          const confirmedByFollowing = !isFinal && i + 1 < spokenTokens.length && nextIdx + 1 < state.words.length && isWordMatch(spokenTokens[i + 1], state.words[nextIdx + 1].norm);
+
+          if (matchesNext && (isFinal || confirmedByFollowing)) {
+            for (let skip = state.cursor; skip < nextIdx; skip++) {
+              const skippedWord = state.words[skip];
+              if (state.settings.strictness === 'lenient' && skippedWord.norm.length <= 3) {
+                skippedWord.status = 'revealed';
+              } else if (isFinal) {
+                recordMistake(skip, '(Skipped)', 'skipped');
+              } else {
+                skippedWord.status = 'revealed';
+              }
+            }
+            state.cursor = nextIdx;
+            advanceWord();
+            consumed = i + 1;
+            matchedAhead = true;
+            break;
+          }
+        }
+        if (matchedAhead) continue;
+
+        // 5. Noise/stutter guard: if the NEXT spoken token matches expected word, ignore this token as noise
+        if (i + 1 < spokenTokens.length && isWordMatch(spokenTokens[i + 1], expected.norm)) {
+          consumed = i + 1;
+          continue;
+        }
+
+        // 6. Only flag a mismatch on FINAL speech results (never on partial interim words!)
+        if (isFinal && tok.length >= 2) {
+          if (expected.status !== 'mistake') {
+            recordMistake(state.cursor, tok, 'mismatch');
+          }
+          // Advance cursor past the flagged word so subsequent words don't cascade into skipped mistakes
+          state.cursor++;
+          renderMushaf();
+          consumed = i + 1;
+        } else {
+          // Stop consuming interim tokens at an unmatched partial word so it can be re-evaluated when complete
+          break;
+        }
+      }
+      return consumed;
+    }
+
+    // =========================================================================
+    // 8. LIVE MICROPHONE (WEB SPEECH API) & DEMO MODE
+    // =========================================================================
+    let recognition = null;
+    let restartTimer = null;
+    let micStartedOnce = false;
+
+    async function ensureMicPermission() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return { ok: true, skipped: true };
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Immediately release tracks so SpeechRecognition has exclusive mic access
+        stream.getTracks().forEach(t => t.stop());
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err && err.name ? err.name : 'NotAllowedError', message: err && err.message ? err.message : '' };
+      }
+    }
+
+    async function startListening() {
+      stopDemo();
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      if (recognition) {
+        try { recognition.onend = null; recognition.onerror = null; recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Speech recognition is not supported in this browser. Try Demo mode!', 'error');
+        return;
+      }
+
+      // Warn if opened directly as a local file:// (Chrome blocks persistent mic permission on file://)
+      if (window.location.protocol === 'file:') {
+        showToast('Tip: Chrome may block the mic on local file:// pages. Serve via localhost or HTTPS for reliable mic access.', 'info');
+      }
+
+      // Explicitly verify & trigger Chrome mic permission before starting SpeechRecognition
+      const perm = await ensureMicPermission();
+      if (!perm.ok) {
+        const reasonMap = {
+          NotAllowedError: 'Chrome blocked microphone access for this site. Check Site Settings → Microphone (and reload).',
+          PermissionDeniedError: 'Microphone permission was denied by Chrome or your OS privacy settings.',
+          NotFoundError: 'No microphone was found on this device.',
+          NotReadableError: 'Microphone is busy in another app or tab.'
+        };
+        showToast(reasonMap[perm.error] || 'Microphone access error. Check Chrome & OS permissions.', 'error');
+        document.getElementById('live-transcript').textContent = perm.error === 'NotAllowedError'
+          ? 'Mic blocked — allow in Chrome Site Settings & reload'
+          : `Mic error (${perm.error})`;
+        stopListening();
+        return;
+      }
+
+      try {
+        recognition = new SpeechRec();
+        recognition.lang = 'ar-SA';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        // Track exact spoken token count consumed per resultIndex
+        let consumedByResult = {};
+        micStartedOnce = false;
+
+        recognition.onstart = () => {
+          state.isListening = true;
+          if (!micStartedOnce) {
+            micStartedOnce = true;
+            state.stats.sessions++;
+            saveStats();
+          }
+          updateMicUI(true);
+          if (!state.recInterval) startTimer();
+          consumedByResult = {};
+          document.getElementById('live-transcript').textContent = 'Listening in Arabic...';
+        };
+
+        recognition.onresult = (event) => {
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const transcript = res[0].transcript.trim();
+            if (!transcript) continue;
+            const tokens = transcript.split(/\s+/).filter(Boolean);
+            const alreadyConsumed = consumedByResult[i] || 0;
+            const remainingTokens = tokens.slice(alreadyConsumed);
+            if (!remainingTokens.length) continue;
+
+            const newlyConsumed = processSpokenWords(remainingTokens.join(' '), res.isFinal);
+            consumedByResult[i] = alreadyConsumed + newlyConsumed;
+          }
+        };
+
+        recognition.onerror = (e) => {
+          if (e.error === 'no-speech') return; // normal pause between ayahs
+          if (e.error === 'aborted') return;
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            const msg = e.error === 'service-not-allowed'
+              ? 'Speech service was blocked by Chrome settings or network. Check Chrome Speech/Mic settings.'
+              : (window.location.protocol === 'file:'
+                  ? 'Chrome blocked SpeechRecognition on a local file:// URL. Open via HTTPS or localhost.'
+                  : 'Chrome blocked SpeechRecognition. Reload the page or check Site Settings → Microphone.');
+            showToast(msg, 'error');
+            document.getElementById('live-transcript').textContent = msg;
+            stopListening();
+          } else if (e.error === 'audio-capture') {
+            showToast('Could not capture audio. Check that your mic is connected and not used elsewhere.', 'error');
+            stopListening();
+          } else if (e.error === 'network') {
+            showToast('Speech recognition needs an internet connection in Chrome.', 'error');
+            stopListening();
+          }
+        };
+
+        recognition.onend = () => {
+          if (state.isListening) {
+            // Reset per-utterance token map and restart with a short delay to avoid Chrome race/not-allowed errors
+            consumedByResult = {};
+            if (restartTimer) clearTimeout(restartTimer);
+            restartTimer = setTimeout(() => {
+              if (!state.isListening || !recognition) return;
+              try {
+                recognition.start();
+              } catch (_) {
+                stopListening();
+              }
+            }, 180);
+          }
+        };
+
+        recognition.start();
+      } catch (err) {
+        showToast('Could not start microphone. Try Demo mode to test!', 'error');
+        stopListening();
+      }
+    }
+
+    function stopListening() {
+      state.isListening = false;
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      if (recognition) {
+        try { recognition.onend = null; recognition.onerror = null; recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+      updateMicUI(false);
+      stopTimer();
+    }
+
+    function updateMicUI(active) {
+      const btn = document.getElementById('btn-mic');
+      const micIcon = document.getElementById('icon-mic');
+      const stopIcon = document.getElementById('icon-stop');
+      const dot = document.getElementById('rec-dot');
+      const pill = document.getElementById('live-status-pill');
+
+      if (active) {
+        micIcon.classList.add('hidden');
+        stopIcon.classList.remove('hidden');
+        dot.classList.remove('opacity-40');
+        dot.classList.add('recording-dot');
+        pill.classList.remove('hidden');
+        btn.classList.add('ring-4', 'ring-emerald-500/30');
+      } else {
+        micIcon.classList.remove('hidden');
+        stopIcon.classList.add('hidden');
+        dot.classList.add('opacity-40');
+        dot.classList.remove('recording-dot');
+        pill.classList.add('hidden');
+        btn.classList.remove('ring-4', 'ring-emerald-500/30');
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.recSeconds = 0;
+      updateTimerDisplay();
+      state.recInterval = setInterval(() => {
+        state.recSeconds++;
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.recInterval) {
+        clearInterval(state.recInterval);
+        state.recInterval = null;
+      }
+    }
+
+    function updateTimerDisplay() {
+      const m = String(Math.floor(state.recSeconds / 60)).padStart(2, '0');
+      const s = String(state.recSeconds % 60).padStart(2, '0');
+      document.getElementById('rec-timer').textContent = `${m}:${s}`;
+    }
+
+    // Demo Mode
+    function toggleDemo() {
+      if (state.isDemoRunning) {
+        stopDemo();
+      } else {
+        stopListening();
+        state.isDemoRunning = true;
+        document.getElementById('btn-demo-play').textContent = '⏸ Pause';
+        updateMicUI(true);
+        startTimer();
+        state.demoTimer = setInterval(() => {
+          if (state.cursor < state.words.length) {
+            document.getElementById('live-transcript').textContent = state.words[state.cursor].text;
+            advanceWord();
+          } else {
+            stopDemo();
+          }
+        }, state.settings.demoSpeedMs);
+      }
+    }
+
+    function stopDemo() {
+      state.isDemoRunning = false;
+      if (state.demoTimer) {
+        clearInterval(state.demoTimer);
+        state.demoTimer = null;
+      }
+      document.getElementById('btn-demo-play').textContent = '▶ Demo';
+      if (!state.isListening) {
+        updateMicUI(false);
+        stopTimer();
+      }
+    }
+
+    // =========================================================================
+    // 9. UI HELPERS (TOASTS, MODALS, BOOKMARKS, STATS)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-950/95 border-red-500/50 text-red-200'
+        : type === 'success'
+        ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200'
+        : 'bg-zinc-900/95 border-zinc-700 text-zinc-200';
+      toast.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors}`;
+      toast.innerHTML = `<span>${type === 'error' ? '⚠' : type === 'success' ? '✓' : '•'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function updateMistakeBadge() {
+      const activeCount = state.mistakes.filter(m => !m.resolved).length;
+      const badge = document.getElementById('mistake-badge');
+      if (activeCount > 0) {
+        badge.textContent = activeCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function saveStats() {
+      try { localStorage.setItem('hifz_stats', JSON.stringify(state.stats)); } catch (_) {}
+    }
+
+    function updateBookmarkIcon() {
+      const isSaved = state.bookmarks.includes(state.currentPage);
+      const icon = document.getElementById('icon-bookmark');
+      icon.setAttribute('fill', isSaved ? '#2dd4bf' : 'none');
+      icon.setAttribute('stroke', isSaved ? '#2dd4bf' : 'currentColor');
+    }
+
+    function openModal(title, htmlContent) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = htmlContent;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS
+    // =========================================================================
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      state.zoomScale = Math.min(1.8, Math.round((state.zoomScale + 0.15) * 100) / 100);
+      document.getElementById('btn-zoom-reset').textContent = Math.round(state.zoomScale * 100) + '%';
+      renderMushaf();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      state.zoomScale = Math.max(0.85, Math.round((state.zoomScale - 0.15) * 100) / 100);
+      document.getElementById('btn-zoom-reset').textContent = state.zoomScale === 1 ? 'Fit' : Math.round(state.zoomScale * 100) + '%';
+      renderMushaf();
+    });
+    document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+      state.zoomScale = 1.0;
+      state.settings.customFontSize = false;
+      document.getElementById('btn-zoom-reset').textContent = 'Fit';
+      renderMushaf();
+    });
+
+    document.getElementById('btn-mic').addEventListener('click', () => {
+      if (state.isListening) stopListening();
+      else if (state.isDemoRunning) stopDemo();
+      else startListening();
+    });
+
+    document.getElementById('btn-demo-play').addEventListener('click', toggleDemo);
+
+    document.getElementById('btn-sim-mistake').addEventListener('click', () => {
+      if (state.cursor < state.words.length) {
+        recordMistake(state.cursor, '(Simulated error)', 'mismatch');
+        state.cursor++;
+        renderMushaf();
+      }
+    });
+
+    document.getElementById('btn-reset-page').addEventListener('click', () => {
+      stopDemo();
+      stopListening();
+      state.cursor = 0;
+      state.mistakes = [];
+      state.words.forEach(w => w.status = 'hidden');
+      updateMistakeBadge();
+      document.getElementById('live-transcript').textContent = 'Page reset. Tap mic or Demo to start.';
+      renderMushaf();
+    });
+
+    document.getElementById('btn-eye').addEventListener('click', () => {
+      const order = ['hidden', 'ghost', 'revealed'];
+      const next = order[(order.indexOf(state.visibilityMode) + 1) % order.length];
+      state.visibilityMode = next;
+      const iconEye = document.getElementById('icon-eye');
+      if (next === 'revealed') {
+        iconEye.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
+      } else if (next === 'ghost') {
+        iconEye.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><circle cx="12" cy="12" r="3"/>';
+      } else {
+        iconEye.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>';
+      }
+      const labels = { hidden: 'Hidden Mode (Memorization)', ghost: 'Ghost Hint Mode', revealed: 'Full Text Visible' };
+      showToast(labels[next]);
+      renderMushaf();
+    });
+
+    document.getElementById('btn-prev-page').addEventListener('click', () => loadPage(state.currentPage - 1));
+    document.getElementById('btn-next-page').addEventListener('click', () => loadPage(state.currentPage + 1));
+
+    document.getElementById('btn-bookmark').addEventListener('click', () => {
+      const idx = state.bookmarks.indexOf(state.currentPage);
+      if (idx >= 0) {
+        state.bookmarks.splice(idx, 1);
+        showToast(`Removed Page ${state.currentPage} bookmark`);
+      } else {
+        state.bookmarks.push(state.currentPage);
+        showToast(`Bookmarked Page ${state.currentPage}`, 'success');
+      }
+      try { localStorage.setItem('hifz_bookmarks', JSON.stringify(state.bookmarks)); } catch (_) {}
+      updateBookmarkIcon();
+    });
+
+    document.getElementById('btn-mistakes').addEventListener('click', () => {
+      if (state.mistakes.length === 0) {
+        openModal('Mistakes Log', `<p class="text-zinc-400 text-center py-6">No mistakes recorded on this page yet. Keep reciting!</p>`);
+        return;
+      }
+      const items = state.mistakes.map(m => `
+        <div class="p-3.5 rounded-2xl bg-zinc-900 border ${m.resolved ? 'border-zinc-800 opacity-60' : 'border-red-500/30'} flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 text-xs text-zinc-400">
+              <span class="font-semibold text-red-400">Ayah ${m.ayahRef}</span>
+              <span>•</span>
+              <span>${m.type === 'skipped' ? 'Skipped' : 'Mismatch'}</span>
+              <span>•</span>
+              <span>${m.timestamp}</span>
+            </div>
+            <p class="arabic-mushaf text-xl text-zinc-100 mt-1" style="line-height:1.4; text-align:right;">${m.expected}</p>
+            <p class="text-xs text-zinc-400 mt-0.5">Detected: <span class="text-zinc-300">${m.heard}</span></p>
+          </div>
+          <button onclick="resolveMistake(${m.id})" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 shrink-0">
+            ${m.resolved ? 'Resolved' : 'Mark Fixed'}
+          </button>
+        </div>
+      `).join('');
+      openModal(`Mistakes (${state.mistakes.length})`, items);
+    });
+
+    window.resolveMistake = function(id) {
+      const m = state.mistakes.find(x => x.id === id);
+      if (m) {
+        m.resolved = true;
+        if (state.words[m.wordIndex]) state.words[m.wordIndex].status = 'revealed';
+        updateMistakeBadge();
+        renderMushaf();
+        document.getElementById('btn-mistakes').click();
+      }
+    };
+
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      const presetsHtml = POPULAR_PRESETS.map(p => `
+        <button onclick="loadPage(${p.page}); closeModal();" class="w-full text-left px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-between transition">
+          <span class="font-medium text-zinc-100">${p.label}</span>
+          <span class="text-xs text-teal-400">Page ${p.page} →</span>
+        </button>
+      `).join('');
+
+      const bookmarksHtml = state.bookmarks.length
+        ? `<div class="pt-2"><p class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Bookmarks</p>
+           <div class="flex flex-wrap gap-2">${state.bookmarks.map(pg => `<button onclick="loadPage(${pg}); closeModal();" class="px-3 py-1.5 rounded-xl bg-teal-500/15 text-teal-300 border border-teal-500/30 text-xs font-medium">Page ${pg}</button>`).join('')}</div></div>`
+        : '';
+
+      openModal('Navigate Mushaf', `<div class="space-y-2">${presetsHtml}</div>${bookmarksHtml}`);
+    });
+
+    document.getElementById('btn-search').addEventListener('click', () => {
+      openModal('Jump to Page or Surah', `
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1.5">Mushaf Page (1 – 604)</label>
+            <div class="flex gap-2">
+              <input id="input-page-jump" type="number" min="1" max="604" value="${state.currentPage}" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-zinc-100 focus:outline-none focus:border-teal-400" />
+              <button onclick="const v = document.getElementById('input-page-jump').value; loadPage(v); closeModal();" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-zinc-950 font-semibold">Go</button>
+            </div>
+          </div>
+          <p class="text-xs text-zinc-400">Tip: You can also use keyboard shortcuts: <kbd class="px-1.5 py-0.5 bg-zinc-800 rounded">Space</kbd> to advance word, <kbd class="px-1.5 py-0.5 bg-zinc-800 rounded">M</kbd> to flag mistake, <kbd class="px-1.5 py-0.5 bg-zinc-800 rounded">P</kbd> to toggle peek.</p>
+        </div>
+      `);
+    });
+
+    document.getElementById('btn-stats').addEventListener('click', () => {
+      openModal('Revision Progress', `
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+            <p class="text-2xl font-bold text-teal-400">${state.stats.wordsRecited}</p>
+            <p class="text-[11px] text-zinc-400 mt-1">Words Recited</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+            <p class="text-2xl font-bold text-emerald-400">${state.stats.sessions}</p>
+            <p class="text-[11px] text-zinc-400 mt-1">Mic Sessions</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+            <p class="text-2xl font-bold text-red-400">${state.stats.totalMistakes}</p>
+            <p class="text-[11px] text-zinc-400 mt-1">Total Mistakes</p>
+          </div>
+        </div>
+      `);
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      openModal('Recitation Settings', `
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-zinc-300">Arabic Font Size</span>
+              <span id="lbl-fontsize" class="text-teal-400">${state.settings.fontSize}px</span>
+            </div>
+            <input type="range" min="20" max="42" value="${state.settings.fontSize}" oninput="state.settings.fontSize=Number(this.value); state.settings.customFontSize=true; document.getElementById('lbl-fontsize').textContent=this.value+'px'; renderMushaf();" class="w-full accent-teal-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-zinc-300">Demo Speed (ms/word)</span>
+              <span id="lbl-demospeed" class="text-teal-400">${state.settings.demoSpeedMs}ms</span>
+            </div>
+            <input type="range" min="220" max="1100" step="40" value="${state.settings.demoSpeedMs}" oninput="state.settings.demoSpeedMs=Number(this.value); document.getElementById('lbl-demospeed').textContent=this.value+'ms';" class="w-full accent-teal-400" />
+          </div>
+          <div class="flex items-center justify-between py-1">
+            <span class="text-zinc-300">Mistake Audio Chime</span>
+            <input type="checkbox" ${state.settings.soundAlert ? 'checked' : ''} onchange="state.settings.soundAlert=this.checked" class="w-4 h-4 accent-teal-400" />
+          </div>
+          <div class="flex items-center justify-between py-1">
+            <span class="text-zinc-300">Auto-Reveal Word on Mistake</span>
+            <input type="checkbox" ${state.settings.autoRevealOnMistake ? 'checked' : ''} onchange="state.settings.autoRevealOnMistake=this.checked" class="w-4 h-4 accent-teal-400" />
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1.5">Speech Matching Strictness</label>
+            <select onchange="state.settings.strictness=this.value" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-zinc-100">
+              <option value="lenient" ${state.settings.strictness==='lenient'?'selected':''}>Lenient (best for fast/accented speech)</option>
+              <option value="balanced" ${state.settings.strictness==='balanced'?'selected':''}>Balanced (recommended)</option>
+              <option value="strict" ${state.settings.strictness==='strict'?'selected':''}>Strict</option>
+            </select>
+          </div>
+        </div>
+      `);
+    });
+
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    // Keyboard shortcuts for quick testing
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        advanceWord();
+      } else if (e.key.toLowerCase() === 'm') {
+        document.getElementById('btn-sim-mistake').click();
+      } else if (e.key.toLowerCase() === 'p') {
+        document.getElementById('btn-eye').click();
+      }
+    });
+
+        let resizeDebounce = null;
+    window.addEventListener('resize', () => {
+      if (resizeDebounce) clearTimeout(resizeDebounce);
+      resizeDebounce = setTimeout(fitMushafToViewport, 120);
+    });
+
+    // Initialize directly on Page 6 (Al-Baqarah 2:30–37, matching the video)
+    loadPage(6);
+  </script>
+</body>
+</html>
