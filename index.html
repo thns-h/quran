@@ -348,6 +348,7 @@
       hasExactLines: false,
       words: [], // flat array of { id, text, norm, ayahNum, surahNum, surahName, status: 'hidden'|'revealed'|'active'|'mistake' }
       cursor: 0,
+      repeatCursor: null, // tracks position when repeating current or previous ayah
       visibilityMode: 'hidden', // 'hidden' | 'ghost' | 'revealed'
       isListening: false,
       isDemoRunning: false,
@@ -472,6 +473,7 @@
       pageNum = Math.max(1, Math.min(604, Number(pageNum) || 1));
       state.currentPage = pageNum;
       state.cursor = 0;
+      state.repeatCursor = null;
       state.mistakes = [];
       updateMistakeBadge();
 
@@ -874,6 +876,7 @@
       const current = state.words[state.cursor];
       current.status = 'active';
       state.cursor++;
+      state.repeatCursor = null;
       state.stats.wordsRecited++;
       saveStats();
       renderMushaf();
@@ -951,12 +954,61 @@
           continue;
         }
 
-        // 3. Repetition / echo tolerance (user repeated one of the previous 3 words)
+        // 3. Same-Ayah / Previous-Ayah Repeat Detection (prevents false mistakes when repeating an ayah)
+        // Determine the current frontier ayah and the immediately preceding ayah
+        const frontierIdx = Math.min(state.cursor, state.words.length - 1);
+        const refWord = state.words[state.cursor > 0 ? state.cursor - 1 : 0];
+        const currAyahKey = `${expected.surahNum}:${expected.ayahNum}`;
+        const prevWordAyahKey = refWord ? `${refWord.surahNum}:${refWord.ayahNum}` : currAyahKey;
+
+        // If already in a repeat pass, check if this token continues the repeated ayah
+        if (state.repeatCursor !== null && state.repeatCursor < state.cursor) {
+          const repExpected = state.words[state.repeatCursor];
+          if (repExpected && isWordMatch(tok, repExpected.norm)) {
+            state.words.forEach(w => { if (w.status === 'active') w.status = 'revealed'; });
+            repExpected.status = 'active';
+            state.repeatCursor++;
+            renderMushaf();
+            if (state.repeatCursor >= state.cursor) state.repeatCursor = null;
+            consumed = i + 1;
+            continue;
+          }
+        }
+
+        // Check short echo (previous 3 words)
         const matchesRecent = [1, 2, 3].some(back => {
           const p = state.cursor - back;
           return p >= 0 && isWordMatch(tok, state.words[p].norm);
         });
         if (matchesRecent) {
+          consumed = i + 1;
+          continue;
+        }
+
+        // Check if user restarted the current ayah or immediately previous ayah (match at start of ayah,
+        // or 2 consecutive matching words anywhere earlier inside those two ayahs)
+        let repeatMatchIdx = -1;
+        for (let back = state.cursor - 1; back >= 0; back--) {
+          const cand = state.words[back];
+          const candKey = `${cand.surahNum}:${cand.ayahNum}`;
+          if (candKey !== currAyahKey && candKey !== prevWordAyahKey) break;
+
+          if (isWordMatch(tok, cand.norm)) {
+            const isAyahStart = back === 0 || state.words[back - 1].ayahNum !== cand.ayahNum || state.words[back - 1].surahNum !== cand.surahNum;
+            const matchesPair = i + 1 < spokenTokens.length && back + 1 < state.words.length && isWordMatch(spokenTokens[i + 1], state.words[back + 1].norm);
+            if (isAyahStart || matchesPair || (isFinal && cand.norm.length >= 4)) {
+              repeatMatchIdx = back;
+              break;
+            }
+          }
+        }
+        if (repeatMatchIdx !== -1) {
+          state.words.forEach(w => { if (w.status === 'active') w.status = 'revealed'; });
+          const repW = state.words[repeatMatchIdx];
+          repW.status = 'active';
+          state.repeatCursor = repeatMatchIdx + 1;
+          document.getElementById('live-transcript').textContent = `Repeating ${repW.surahNum}:${repW.ayahNum} — ${transcript}`;
+          renderMushaf();
           consumed = i + 1;
           continue;
         }
@@ -1338,6 +1390,7 @@
       stopDemo();
       stopListening();
       state.cursor = 0;
+      state.repeatCursor = null;
       state.mistakes = [];
       state.words.forEach(w => w.status = 'hidden');
       updateMistakeBadge();
